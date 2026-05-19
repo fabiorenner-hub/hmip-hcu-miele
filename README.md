@@ -1,4 +1,4 @@
-> 🇬🇧 English | [🇩🇪 Deutsch](README.de.md)
+> ðŸ‡¬ðŸ‡§ English | [ðŸ‡©ðŸ‡ª Deutsch](README.de.md)
 
 <p align="center">
   <img src="icon.svg" alt="hmip-hcu-miele icon" width="128" height="128"/>
@@ -6,7 +6,7 @@
 
 # HMIP HCU Plugin: Miele
 
-📦 **[Download hmip-hcu-miele-1.2.0.tar.gz](https://github.com/fabiorenner-hub/hmip-hcu-miele/releases/latest/download/hmip-hcu-miele-1.2.0.tar.gz)** — install via HCUweb → *Developer mode → Plugins → Install from file*.
+ðŸ“¦ **[Download hmip-hcu-miele-1.2.1.tar.gz](https://github.com/fabiorenner-hub/hmip-hcu-miele/releases/latest/download/hmip-hcu-miele-1.2.1.tar.gz)** â€” install via HCUweb â†’ *Developer mode â†’ Plugins â†’ Install from file*.
 
 GitHub: <https://github.com/fabiorenner-hub/hmip-hcu-miele>
 
@@ -15,18 +15,17 @@ washer, dryer, fridge, coffee machine, etc.) with the Homematic IP system via
 the Miele 3rd-Party Cloud API. Includes a configuration page and an HTML
 debug dashboard.
 
-## Support this plugin
+## Support
 
 If this plugin is useful to you, please consider a small donation — it helps
-me keep the lights on while building more HCU plugins.
-
-<form action="https://www.paypal.com/donate" method="post" target="_top"><input type="hidden" name="hosted_button_id" value="JPZRATUUHRT5C" /><input type="image" src="https://www.paypalobjects.com/de_DE/DE/i/btn/btn_donate_SM.gif" border="0" name="submit" title="PayPal - The safer, easier way to pay online!" alt="Spenden mit dem PayPal-Button" /><img alt="" border="0" src="https://www.paypal.com/de_DE/i/scr/pixel.gif" width="1" height="1" /></form>
+me keep the lights on while building more HCU plugins:
+[Donate via PayPal](https://www.paypal.com/donate/?hosted_button_id=JPZRATUUHRT5C).
 
 ## Install on your HCU
 
 1. Download `hmip-hcu-miele-<version>.tar.gz` from the
    [Releases](https://github.com/fabiorenner-hub/hmip-hcu-miele/releases).
-2. In HCUweb open *Developer mode → Install plugin* and upload the tar.gz.
+2. In HCUweb open *Developer mode â†’ Install plugin* and upload the tar.gz.
 3. Open the Miele plugin's settings page in HCUweb.
 4. Paste your **Client ID** and **Client Secret** (from
    [developer.miele.com](https://developer.miele.com)).
@@ -56,7 +55,7 @@ The output is `hmip-hcu-miele-<version>.tar.gz`.
 | `Subsidiary (VG)` | Locale used by the Miele API. Default `de-DE`. |
 | `Public base URL` | The plugin's HTTP server URL reachable on your LAN; basis for the OAuth redirect URI. |
 | `Redirect URI` | Shown read-only once the base URL is set. Use exactly this value in the Miele developer portal. |
-| `Polling interval (s)` | Safety-net polling when the SSE stream is not available (15–600 s). |
+| `Polling interval (s)` | Safety-net polling when the SSE stream is not available (15â€“600 s). |
 | `Use realtime events (SSE)` | Subscribe to Miele's event stream for instant updates. |
 | `Notify when a program is finished` | Send a push message when an appliance finishes its current program. |
 | `Notify on failures` | Send a push message when an appliance reports a failure. |
