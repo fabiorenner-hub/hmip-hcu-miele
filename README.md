@@ -1,4 +1,4 @@
-> ðŸ‡¬ðŸ‡§ English | [ðŸ‡©ðŸ‡ª Deutsch](README.de.md)
+> 🇬🇧 English | [🇩🇪 Deutsch](README.de.md)
 
 <p align="center">
   <img src="icon.svg" alt="hmip-hcu-miele icon" width="128" height="128"/>
@@ -6,7 +6,7 @@
 
 # HMIP HCU Plugin: Miele
 
-ðŸ“¦ **[Download hmip-hcu-miele-1.2.1.tar.gz](https://github.com/fabiorenner-hub/hmip-hcu-miele/releases/latest/download/hmip-hcu-miele-1.2.1.tar.gz)** â€” install via HCUweb â†’ *Developer mode â†’ Plugins â†’ Install from file*.
+📦 **[Download hmip-hcu-miele-1.2.2.tar.gz](https://github.com/fabiorenner-hub/hmip-hcu-miele/releases/latest/download/hmip-hcu-miele-1.2.2.tar.gz)** — install via HCUweb → *Developer mode → Plugins → Install from file*.
 
 GitHub: <https://github.com/fabiorenner-hub/hmip-hcu-miele>
 
@@ -25,7 +25,7 @@ me keep the lights on while building more HCU plugins:
 
 1. Download `hmip-hcu-miele-<version>.tar.gz` from the
    [Releases](https://github.com/fabiorenner-hub/hmip-hcu-miele/releases).
-2. In HCUweb open *Developer mode â†’ Install plugin* and upload the tar.gz.
+2. In HCUweb open *Developer mode → Install plugin* and upload the tar.gz.
 3. Open the Miele plugin's settings page in HCUweb.
 4. Paste your **Client ID** and **Client Secret** (from
    [developer.miele.com](https://developer.miele.com)).
@@ -45,30 +45,31 @@ chmod +x build.sh
 ./build.sh    # macOS / Linux
 ```
 
-The output is `hmip-hcu-miele-<version>.tar.gz`.
-
 ## Configuration reference
 
-| Field | Description |
-|---|---|
-| `Client ID` / `Client Secret` | Issued at developer.miele.com. |
-| `Subsidiary (VG)` | Locale used by the Miele API. Default `de-DE`. |
-| `Public base URL` | The plugin's HTTP server URL reachable on your LAN; basis for the OAuth redirect URI. |
-| `Redirect URI` | Shown read-only once the base URL is set. Use exactly this value in the Miele developer portal. |
-| `Polling interval (s)` | Safety-net polling when the SSE stream is not available (15â€“600 s). |
-| `Use realtime events (SSE)` | Subscribe to Miele's event stream for instant updates. |
-| `Notify when a program is finished` | Send a push message when an appliance finishes its current program. |
-| `Notify on failures` | Send a push message when an appliance reports a failure. |
-| `Notify on open door` | Send a push message when a running appliance reports the door is left open. |
-| Per-device: `Active` | Hide an appliance from the HCU side without unlinking it from Miele. |
-| Per-device: `Display name` | Override the device label shown in HCUweb and the smartphone app. |
-| `Disconnect Miele account` | Set to true and save to wipe stored tokens. |
+| Field                         | Description                                                                              |
+| ----------------------------- | ---------------------------------------------------------------------------------------- |
+| Client ID / Client Secret     | Issued at developer.miele.com.                                                           |
+| Subsidiary (VG)               | Locale used by the Miele API. Default `de-DE`.                                           |
+| Public base URL               | The plugin's HTTP server URL reachable on your LAN; basis for the OAuth redirect URI.    |
+| Redirect URI                  | Shown read-only once the base URL is set. Use exactly this value in the Miele portal.    |
+| Polling interval (s)          | Safety-net polling when the SSE stream is not available (15..600 s).                     |
+| Use realtime events (SSE)     | Subscribe to Miele's event stream for instant updates.                                   |
+| Notify on program finished    | Send a push message when an appliance finishes its current program.                      |
+| Notify on failures            | Send a push message when an appliance reports a failure.                                 |
+| Notify on open door           | Send a push message when a running appliance reports the door is left open.              |
+| Per-device: Active            | Hide an appliance from the HCU side without unlinking it from Miele.                     |
+| Per-device: Display name      | Override the device label shown in HCUweb and the smartphone app.                        |
+| Disconnect Miele account      | Set to true and save to wipe stored tokens.                                              |
 
 ## Limitations
 
-- Miele appliances do not expose a permanent local API today, so an internet connection to Miele's cloud is required.
-- The set of accepted actions changes depending on appliance state. The plugin reports failures back via `ControlResponse.error`.
-- Localised state strings (program names, etc.) come from Miele and depend on the configured `vg`.
+- Miele appliances do not expose a permanent local API today, so an internet
+  connection to Miele's cloud is required.
+- The set of accepted actions changes depending on appliance state. The
+  plugin reports failures back via `ControlResponse.error`.
+- Localised state strings (program names, etc.) come from Miele and depend
+  on the configured `vg`.
 
 ## Author
 
