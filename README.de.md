@@ -75,6 +75,12 @@ chmod +x build.sh
 
 Herausgegeben von **Fabio Renner**.
 
+### Verwendete Drittanbieter
+
+- Verwendet die offizielle [Miele 3rd-Party Cloud API](https://www.miele.com/developer/) per OAuth2.
+- Miele und alle Geräte-Markennamen sind Marken der Miele & Cie. KG; dieses Plugin ist mit Miele nicht verbunden und wird nicht unterstützt.
+- Gebaut gegen die [Homematic IP Connect API 1.0.1](https://github.com/homematicip/connect-api) von eQ-3.
+
 ## Lizenz
 
 Apache-2.0
