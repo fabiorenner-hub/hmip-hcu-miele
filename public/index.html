@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width,initial-scale=1" />
+	<title>Miele HCU Plugin</title>
+	<style>
+		body { font-family: system-ui, sans-serif; max-width: 720px; margin: 3rem auto; padding: 0 1rem; color: #222; }
+		h1 { margin-top: 0; }
+		a.button { display: inline-block; padding: 0.6rem 1rem; border-radius: 6px; background: #d20; color: #fff; text-decoration: none; margin-right: 0.5rem; }
+		a.button.secondary { background: #444; }
+		code { background: #f3f3f3; padding: 0.1rem 0.4rem; border-radius: 4px; }
+	</style>
+</head>
+<body>
+	<h1>Miele HCU Plugin</h1>
+	<p>This is the embedded HTTP server of the Miele plugin running on your Homematic IP HCU.</p>
+	<p>
+		<a class="button" href="/oauth/start">Authorize with Miele</a>
+		<a class="button secondary" href="/dashboard">Open debug dashboard</a>
+	</p>
+	<h2>What is this?</h2>
+	<p>The plugin connects your Miele appliances (washer, dryer, dishwasher, oven, fridge, coffee machine, etc.) to your Homematic IP system. Configure it on the plugin page in HCUweb, then click <em>Authorize with Miele</em> above to grant access.</p>
+	<h2>Endpoints</h2>
+	<ul>
+		<li><code>/oauth/start</code> – starts the OAuth2 flow</li>
+		<li><code>/oauth/callback</code> – Miele redirect target (configure this URL with your Miele client)</li>
+		<li><code>/dashboard</code> – HTML debug dashboard</li>
+		<li><code>/api/state</code> – JSON state snapshot</li>
+		<li><code>/api/logs</code> – JSON log ring buffer</li>
+	</ul>
+</body>
+</html>

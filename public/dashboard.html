@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="de">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width,initial-scale=1" />
+	<title>Miele Plugin · Debug Dashboard</title>
+	<style>
+		:root { color-scheme: light dark; }
+		* { box-sizing: border-box; }
+		body { font-family: system-ui, sans-serif; margin: 0; padding: 1rem; background: #f6f7f9; color: #222; }
+		header { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0 1rem; border-bottom: 1px solid #ddd; margin-bottom: 1rem; gap: 1rem; flex-wrap: wrap; }
+		h1 { font-size: 1.4rem; margin: 0; }
+		small { color: #666; }
+		.pill { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.8rem; background: #eee; margin-left: 0.4rem; }
+		.pill.ok { background: #dff5e1; color: #1a5928; }
+		.pill.warn { background: #fdeed1; color: #6b4a00; }
+		.pill.err { background: #fbdada; color: #80111a; }
+		.pill.muted { background: #e5e5ea; color: #555; }
+		button { font: inherit; padding: 0.45rem 0.8rem; border: 1px solid #bbb; border-radius: 6px; background: #fff; cursor: pointer; }
+		button:hover { background: #f0f0f0; }
+		button.primary { background: #2c5fa1; color: #fff; border-color: #1d4274; }
+		button.primary:hover { background: #1d4274; }
+		.toolbar { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+		.layout { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; }
+		@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+		.card { background: #fff; border: 1px solid #e0e0e3; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
+		.card h2 { font-size: 1.1rem; margin-top: 0; }
+		.device { padding: 0.7rem 0; border-bottom: 1px dashed #e3e3e3; }
+		.device:last-child { border-bottom: 0; }
+		.device.disabled { opacity: 0.55; }
+		.device .head { display: flex; justify-content: space-between; gap: 0.5rem; align-items: baseline; flex-wrap: wrap; }
+		.device .name { font-weight: 600; }
+		.kv { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 0.7rem; font-size: 0.9rem; margin-top: 0.4rem; }
+		.kv b { color: #555; font-weight: 500; }
+		details { margin-top: 0.4rem; }
+		details summary { cursor: pointer; color: #555; }
+		pre { background: #1f1f24; color: #ddd; padding: 0.6rem 0.9rem; border-radius: 6px; overflow: auto; font-size: 0.78rem; max-height: 280px; }
+		.logs { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.82rem; background: #111; color: #d8d8d8; padding: 0.6rem; border-radius: 6px; max-height: 320px; overflow: auto; }
+		.log-line.error { color: #f88; }
+		.log-line.warn { color: #fc4; }
+		.log-line.info { color: #8ec; }
+		.log-line.debug { color: #bbb; }
+		.muted { color: #777; }
+		.toast { position: fixed; right: 1rem; bottom: 1rem; padding: 0.6rem 1rem; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,0.25); font-size: 0.9rem; opacity: 0; transition: opacity .3s; }
+		.toast.show { opacity: 1; }
+		.toast.ok { background: #1a5928; color: #fff; }
+		.toast.err { background: #80111a; color: #fff; }
+	</style>
+</head>
+<body>
+	<header>
+		<div>
+			<h1>Miele Plugin · Debug Dashboard</h1>
+			<small id="meta">Lade…</small>
+		</div>
+		<div class="toolbar">
+			<button id="refresh">Jetzt aktualisieren</button>
+			<button id="auto" data-on="false">Auto-Refresh: aus</button>
+			<button id="testpush" class="primary" title="Sendet eine Testnachricht an die Homematic IP App">Test-Push senden</button>
+		</div>
+	</header>
+
+	<div class="layout">
+		<section>
+			<div class="card">
+				<h2>Geräte <span id="device-count" class="muted"></span></h2>
+				<div id="devices">Lade…</div>
+			</div>
+		</section>
+		<aside>
+			<div class="card">
+				<h2>Plugin-Status</h2>
+				<div class="kv" id="status">Lade…</div>
+			</div>
+			<div class="card">
+				<h2>Letzte Log-Zeilen</h2>
+				<div class="logs" id="logs">Lade…</div>
+			</div>
+		</aside>
+	</div>
+
+	<div id="toast" class="toast"></div>
+
+	<script>
+		const fmtBool = v => v === true ? '✓' : v === false ? '✗' : '?';
+
+		async function fetchJson(url, init) {
+			const r = await fetch(url, init);
+			if (!r.ok) throw new Error(url + ' ' + r.status);
+			return r.json();
+		}
+
+		function renderStatus(p) {
+			const el = document.getElementById('status');
+			el.innerHTML = '';
+			const n = p.notifications || {};
+			const notifSummary = [
+				n.programFinished ? 'Fertig' : null,
+				n.failure ? 'Störung' : null,
+				n.doorOpen ? 'Tür' : null,
+			].filter(Boolean).join(', ') || 'aus';
+			const rows = [
+				['Plugin-ID', p.id],
+				['Konfiguriert', fmtBool(p.configured)],
+				['VG / Locale', p.vg || '—'],
+				['SSE aktiv', fmtBool(p.useSse)],
+				['Polling-Intervall', (p.pollIntervalSec || 60) + ' s'],
+				['Push-Trigger', notifSummary],
+				['Token läuft ab in', p.tokenExpiresIn != null ? Math.round(p.tokenExpiresIn / 60) + ' min' : '—'],
+			];
+			for (const [k, v] of rows) {
+				const b = document.createElement('b'); b.textContent = k;
+				const s = document.createElement('span'); s.textContent = String(v);
+				el.appendChild(b); el.appendChild(s);
+			}
+			document.getElementById('meta').textContent = p.configured
+				? `Plugin-ID ${p.id} · letztes Update ${new Date().toLocaleTimeString()}`
+				: `Plugin-ID ${p.id} · noch nicht autorisiert`;
+		}
+
+		function fmtMinutes(min) {
+			if (min == null) return null;
+			if (min === 0) return '0 min';
+			if (min < 60) return min + ' min';
+			const h = Math.floor(min / 60);
+			const m = min % 60;
+			return m === 0 ? h + ' h' : h + ' h ' + m + ' min';
+		}
+
+		function fmtTempZones(arr) {
+			if (!arr || !arr.length) return null;
+			return arr.map(t => t.toFixed(1) + ' °C').join(' / ');
+		}
+
+		function renderDevices(devices) {
+			const root = document.getElementById('devices');
+			document.getElementById('device-count').textContent = devices.length ? `(${devices.length})` : '(noch keine)';
+			root.innerHTML = '';
+			if (!devices.length) {
+				root.innerHTML = '<p class="muted">Keine Geräte sichtbar. Bitte zunächst auf der Konfigurationsseite das Plugin autorisieren.</p>';
+				return;
+			}
+			for (const d of devices) {
+				const div = document.createElement('div');
+				div.className = 'device' + (d.disabled ? ' disabled' : '');
+				const sw = (d.features || []).find(f => f.type === 'switchState');
+				const onPill = sw ? `<span class="pill ${sw.on ? 'ok' : ''}">${sw.on ? 'läuft' : 'idle'}</span>` : '';
+				const incPill = `<span class="pill ${d.included ? 'ok' : 'warn'}">${d.included ? 'eingebunden' : 'in Inbox'}</span>`;
+				const disabledPill = d.disabled ? `<span class="pill muted">in Konfig deaktiviert</span>` : '';
+				const failPill = d.signalFailure ? `<span class="pill err">Störung</span>` : '';
+				const doorPill = d.signalDoor ? `<span class="pill warn">Tür offen</span>` : '';
+
+				const actualTemps = fmtTempZones(d.actualTemperatures);
+				const targetTemps = fmtTempZones(d.targetTemperatures);
+				const remaining = fmtMinutes(d.remainingTimeMin);
+				const elapsed = fmtMinutes(d.elapsedTimeMin);
+
+				div.innerHTML = `
+					<div class="head">
+						<span class="name">${escapeHtml(d.friendlyName)}</span>
+						<span>${onPill}${incPill}${disabledPill}${failPill}${doorPill}</span>
+					</div>
+					<div class="kv">
+						<b>fabNumber</b><span>${escapeHtml(d.id)}</span>
+						<b>Typ</b><span>${escapeHtml(d.type)}${d.techType ? ' · ' + escapeHtml(d.techType) : ''}</span>
+						<b>Status</b><span>${escapeHtml(d.statusLocalized || d.statusName || '—')}</span>
+						${d.programName ? `<b>Programm</b><span>${escapeHtml(d.programName)}</span>` : ''}
+						${d.programPhaseName ? `<b>Phase</b><span>${escapeHtml(d.programPhaseName)}</span>` : ''}
+						${remaining ? `<b>Restzeit</b><span>${escapeHtml(remaining)}</span>` : ''}
+						${elapsed ? `<b>Laufzeit</b><span>${escapeHtml(elapsed)}</span>` : ''}
+						${actualTemps ? `<b>Ist-Temperatur</b><span>${escapeHtml(actualTemps)}</span>` : ''}
+						${targetTemps ? `<b>Soll-Temperatur</b><span>${escapeHtml(targetTemps)}</span>` : ''}
+					</div>
+					<details><summary>Roh-State (JSON)</summary><pre>${escapeHtml(JSON.stringify(d.state, null, 2))}</pre></details>
+				`;
+				root.appendChild(div);
+			}
+		}
+
+		function renderLogs(lines) {
+			const root = document.getElementById('logs');
+			root.innerHTML = '';
+			for (const line of lines) {
+				const el = document.createElement('div');
+				el.className = 'log-line ' + line.level;
+				const ts = new Date(line.ts).toLocaleTimeString();
+				el.textContent = `${ts} ${line.level.toUpperCase()} [${line.scope || ''}] ${line.msg}` +
+					(line.meta ? ' ' + JSON.stringify(line.meta) : '');
+				root.appendChild(el);
+			}
+			root.scrollTop = root.scrollHeight;
+		}
+
+		function escapeHtml(s) {
+			return String(s ?? '').replace(/[&<>"']/g, c => ({
+				'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+			})[c]);
+		}
+
+		let toastTimer = null;
+		function showToast(text, kind) {
+			const el = document.getElementById('toast');
+			el.textContent = text;
+			el.className = 'toast show ' + (kind || 'ok');
+			clearTimeout(toastTimer);
+			toastTimer = setTimeout(() => el.classList.remove('show'), 3500);
+		}
+
+		async function refreshAll() {
+			try {
+				const [s, l] = await Promise.all([fetchJson('/api/state'), fetchJson('/api/logs?limit=200')]);
+				renderStatus(s.plugin);
+				renderDevices(s.devices);
+				renderLogs(l.lines);
+			} catch (err) {
+				document.getElementById('meta').textContent = 'Fehler: ' + err.message;
+			}
+		}
+
+		document.getElementById('refresh').addEventListener('click', refreshAll);
+		document.getElementById('testpush').addEventListener('click', async () => {
+			try {
+				const r = await fetchJson('/api/test-message', { method: 'POST' });
+				showToast('Test-Push gesendet (id: ' + (r.userMessageId || '?') + ')', 'ok');
+			} catch (err) {
+				showToast('Fehler: ' + err.message, 'err');
+			}
+		});
+
+		const autoBtn = document.getElementById('auto');
+		let timer = null;
+		autoBtn.addEventListener('click', () => {
+			const on = autoBtn.dataset.on === 'true';
+			if (on) {
+				clearInterval(timer); timer = null;
+				autoBtn.dataset.on = 'false'; autoBtn.textContent = 'Auto-Refresh: aus';
+			} else {
+				timer = setInterval(refreshAll, 5000);
+				autoBtn.dataset.on = 'true'; autoBtn.textContent = 'Auto-Refresh: 5 s';
+			}
+		});
+
+		refreshAll();
+	</script>
+</body>
+</html>

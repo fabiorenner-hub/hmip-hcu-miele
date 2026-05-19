@@ -1,0 +1,20 @@
+{
+  "name": "hmip-hcu-miele",
+  "version": "1.1.0",
+  "description": "Homematic IP HCU plugin to control and read Miele appliances locally on the HCU (via Miele 3rd Party Cloud API).",
+  "private": true,
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node src/index.js de.example.miele.plugin hcu1-XXXX.local authtoken.txt",
+    "test": "node --test test/mapping.test.js test/notifications.test.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0",
+    "uuid": "^11.1.0"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "Apache-2.0"
+}

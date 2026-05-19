@@ -1,0 +1,9 @@
+node_modules/
+data/config.json
+data/*.log
+authtoken.txt
+*.tar
+*.tar.gz
+.env
+.vscode/
+.kiro/
