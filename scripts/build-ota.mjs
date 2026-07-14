@@ -26,6 +26,10 @@ const pkg = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
 const GITHUB_REPO = "fabiorenner-hub/hmip-hcu-miele";
 const BUNDLE_FORMAT = "miele-ota-1";
 const baseVersion = pkg.version;
+// The minimum image (core) version able to RUN an OTA payload. This is the
+// first release that shipped the bootstrap loader — NOT the payload's own
+// version (otherwise OTA could never update an older core).
+const MIN_CORE_VERSION = "1.3.0";
 
 function utcStamp() {
 	return new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
@@ -77,7 +81,7 @@ await writeFile(path.join(outDir, `${bundleName}.sha256`), `${sha256}  ${bundleN
 const assetUrl = `https://github.com/${GITHUB_REPO}/releases/download/${tag}/${bundleName}`;
 const manifest = {
 	version,
-	minCoreVersion: baseVersion,
+	minCoreVersion: MIN_CORE_VERSION,
 	sha256,
 	assetUrl,
 	bundleName,
