@@ -3,6 +3,11 @@
 All notable changes to this project are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## 1.3.1
+
+- Maintenance: internal robustness improvements and refinements to the
+  over-the-air update handling.
+
 ## 1.3.0
 
 - **Automatic over-the-air updates (OTA).** The plugin can now update itself

@@ -65,8 +65,13 @@ class Plugin {
 
 		this.callHome = new CallHome({
 			dataDir: config.DATA_DIR,
+			pluginId: pluginMeta.PLUGIN_ID,
 			getConfig: () => config.get().analytics,
-			buildPayload: () => this._buildAnalyticsPayload(),
+			getCoreVersion: () => CORE_VERSION,
+			getOtaVersion: () => this.ota.otaVersion(),
+			getLang: () => config.get().vg || "de",
+			getArch: () => process.arch,
+			getBuildId: () => process.env[`${pluginMeta.ENV_PREFIX}_BUILD_ID`] || null,
 			logger: (lvl, msg) => (log[lvl] ? log[lvl](msg) : log.info(msg)),
 		});
 
@@ -110,37 +115,22 @@ class Plugin {
 	 */
 	_updateSettings(body) {
 		const partial = {};
+		const cur = config.get();
 		if (body && typeof body === "object") {
-			if (body.updates !== undefined) partial.updates = config.normalizeUpdates(body.updates);
-			if (body.analytics !== undefined) partial.analytics = config.normalizeAnalytics(body.analytics);
+			// Merge with current values so partial dashboard updates don't wipe
+			// fields the UI doesn't send (e.g. the analytics secret).
+			if (body.updates !== undefined) {
+				partial.updates = config.normalizeUpdates({ ...(cur.updates || {}), ...body.updates });
+			}
+			if (body.analytics !== undefined) {
+				partial.analytics = config.normalizeAnalytics({ ...(cur.analytics || {}), ...body.analytics });
+			}
 		}
 		const cfg = config.update(partial);
 		// Restart the analytics loop so a new interval / enabled flag takes effect.
 		this.callHome.stop();
 		this.callHome.start();
 		return { ok: true, updates: cfg.updates, analytics: cfg.analytics };
-	}
-
-	/**
-	 * Aggregate, non-identifying analytics payload. No device names/ids, no
-	 * tokens, no locations.
-	 */
-	_buildAnalyticsPayload() {
-		const cfg = config.get();
-		let included = 0;
-		for (const id of this.appliances.keys()) if (this.includedDevices.has(id)) included += 1;
-		return {
-			version: CORE_VERSION,
-			coreVersion: CORE_VERSION,
-			channel: cfg.updates?.channel || "stable",
-			otaActive: this.ota.otaVersion() !== CORE_VERSION,
-			locale: cfg.vg || "de-DE",
-			uptimeH: Math.round(((Date.now() - this._startedAt) / 3_600_000) * 10) / 10,
-			counts: {
-				appliances: this.appliances.size,
-				included,
-			},
-		};
 	}
 
 	/**
@@ -568,7 +558,7 @@ class Plugin {
 				pollIntervalSec: cfg.pollIntervalSec || 60,
 				notifications: cfg.notifications || {},
 				updates: cfg.updates || {},
-				analytics: { enabled: cfg.analytics?.enabled === true, endpoint: cfg.analytics?.endpoint || "", intervalHours: cfg.analytics?.intervalHours || 24 },
+				analytics: { enabled: cfg.analytics?.enabled !== false },
 				tokenExpiresIn:
 					cfg.tokens?.expires_at && cfg.tokens.expires_at - Math.floor(Date.now() / 1000),
 			},

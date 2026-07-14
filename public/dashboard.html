@@ -110,12 +110,14 @@
 				<h2>Anonyme Statistik</h2>
 				<label style="display:flex;align-items:center;gap:.5rem;cursor:pointer">
 					<input type="checkbox" id="an-enabled" />
-					<span>Anonyme Nutzungsstatistik senden (Standard: aus)</span>
+					<span>Anonyme Nutzungsstatistik senden</span>
 				</label>
-				<div style="margin-top:.5rem">
-					<label class="muted" style="font-size:.82rem">Endpoint (nur https)</label>
-					<input type="text" id="an-endpoint" placeholder="https://…" style="width:100%;margin-top:.2rem" />
-				</div>
+				<p class="muted" style="font-size:.82rem;margin:.5rem 0 0">
+					Überträgt ausschließlich pseudonyme technische Informationen wie Plugin-Version,
+					HCU-Firmware, Architektur und Sprache. Es werden keine Geräte-, Raum-, Mess- oder
+					Konfigurationsdaten und keine persönlichen Daten übertragen. Kann jederzeit
+					deaktiviert werden.
+				</p>
 				<button id="an-save" style="margin-top:.5rem">Speichern</button>
 				<details style="margin-top:.5rem">
 					<summary>Was wird gesendet?</summary>
@@ -362,8 +364,8 @@
 		let anEdited = false;
 		function reflectAnalytics(a) {
 			if (!a || anEdited) return;
-			document.getElementById('an-enabled').checked = a.enabled === true;
-			document.getElementById('an-endpoint').value = a.endpoint || '';
+			// Opt-out: on by default unless explicitly disabled.
+			document.getElementById('an-enabled').checked = a.enabled !== false;
 		}
 		async function loadAnalytics() {
 			try {
@@ -374,7 +376,6 @@
 			}
 		}
 		document.getElementById('an-enabled').addEventListener('change', () => { anEdited = true; });
-		document.getElementById('an-endpoint').addEventListener('input', () => { anEdited = true; });
 
 		async function refreshAll() {
 			try {
@@ -421,8 +422,7 @@
 		});
 		document.getElementById('an-save').addEventListener('click', async () => {
 			const enabled = document.getElementById('an-enabled').checked;
-			const endpoint = document.getElementById('an-endpoint').value.trim();
-			try { await putConfig({ analytics: { enabled, endpoint, intervalHours: 24 } }); showToast('Statistik-Einstellung gespeichert', 'ok'); loadAnalytics(); }
+			try { await putConfig({ analytics: { enabled } }); anEdited = false; showToast('Statistik-Einstellung gespeichert', 'ok'); loadAnalytics(); }
 			catch (e) { showToast('Fehler: ' + e.message, 'err'); }
 		});
 

@@ -45,8 +45,9 @@ const DEFAULTS = Object.freeze({
 	notifications: { programFinished: true, failure: true, doorOpen: true },
 	// OTA update settings (see src/ota/). Auto + stable by default (OTA on).
 	updates: { mode: "auto", channel: "stable", checkIntervalHours: 6 },
-	// Opt-in anonymous call-home analytics. OFF by default (family ethos).
-	analytics: { enabled: false, endpoint: "", intervalHours: 24 },
+	// Anonymous technical telemetry (HPA). Opt-out: on by default. The endpoint
+	// is an internal, non-configurable detail (see src/analytics/call-home.js).
+	analytics: { enabled: true },
 });
 
 /**
@@ -67,12 +68,8 @@ function normalizeUpdates(u) {
  */
 function normalizeAnalytics(a) {
 	const src = a && typeof a === "object" ? a : {};
-	const endpoint = typeof src.endpoint === "string" ? src.endpoint.trim() : "";
-	return {
-		enabled: src.enabled === true,
-		endpoint,
-		intervalHours: clampInt(src.intervalHours, 1, 168, 24),
-	};
+	// Opt-out: on unless explicitly disabled. No endpoint stored here.
+	return { enabled: src.enabled !== false };
 }
 
 function clampInt(v, min, max, dflt) {
