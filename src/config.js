@@ -48,7 +48,19 @@ const DEFAULTS = Object.freeze({
 	// Anonymous technical telemetry (HPA). Opt-out: on by default. The endpoint
 	// is an internal, non-configurable detail (see src/analytics/call-home.js).
 	analytics: { enabled: true },
+	// TCP port of the embedded HTTP server (OAuth callback + dashboard).
+	// NOTE: on an installed HCU the externally reachable port is the one the
+	// image EXPOSEs (8765); changing this only takes full effect together with a
+	// matching image. See config-template description.
+	httpPort: 8765,
 });
+
+/**
+ * Normalises the HTTP port to a valid TCP port, defaulting to 8765.
+ */
+function normalizeHttpPort(v) {
+	return clampInt(v, 1, 65535, 8765);
+}
 
 /**
  * Normalises the `updates` sub-config to valid values.
@@ -93,10 +105,11 @@ function load() {
 	ensureDirSync();
 	try {
 		if (fs.existsSync(CONFIG_FILE)) {
-			const raw = fs.readFileSync(CONFIG_FILE, "utf8");
+			const raw = fs.readFileSync(CONFIG_FILE, "utf8").replace(/^\uFEFF/, "");
 			cache = { ...DEFAULTS, ...JSON.parse(raw) };
 			cache.updates = normalizeUpdates(cache.updates);
 			cache.analytics = normalizeAnalytics(cache.analytics);
+			cache.httpPort = normalizeHttpPort(cache.httpPort);
 			logger.info("Loaded persistent config", { file: CONFIG_FILE });
 			return cache;
 		}
@@ -149,4 +162,5 @@ module.exports = {
 	isConfigured,
 	normalizeUpdates,
 	normalizeAnalytics,
+	normalizeHttpPort,
 };

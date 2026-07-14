@@ -134,6 +134,16 @@ function buildConfigTemplate(languageCode = "de", knownDevices = []) {
 			currentValue: cfg.publicBaseUrl || "",
 			order: 330,
 		},
+		httpPort: {
+			dataType: "INTEGER",
+			friendlyName: t.httpPort,
+			description: t.httpPortDesc,
+			groupId: "behaviour",
+			minimum: 1,
+			maximum: 65535,
+			currentValue: cfg.httpPort || 8765,
+			order: 340,
+		},
 		notifyProgramFinished: {
 			dataType: "BOOLEAN",
 			friendlyName: t.notifyProgramFinished,
@@ -295,6 +305,9 @@ const TRANSLATIONS = {
 		sseDesc: "Subscribe to Miele's Server-Sent Events stream for instant updates.",
 		publicBaseUrl: "Public base URL",
 		publicBaseUrlDesc: "Reachable URL of this plugin in your LAN, e.g. https://hcu1-XXXX.local:8765",
+		httpPort: "HTTP port",
+		httpPortDesc:
+			"Port of the built-in HTTP server (OAuth callback + dashboard). Default 8765. Takes effect after a restart. Note: on the HCU the externally reachable port is fixed by the plugin image; if you change it, also update the public base URL above and the redirect URI in the Miele portal accordingly.",
 		notifyProgramFinished: "Notify when a program is finished",
 		notifyProgramFinishedDesc: "Send a push message when an appliance finishes its current program.",
 		notifyFailure: "Notify on failures",
@@ -344,6 +357,9 @@ const TRANSLATIONS = {
 		sseDesc: "Mieles Server-Sent-Events Stream für sofortige Updates abonnieren.",
 		publicBaseUrl: "Öffentliche Basis-URL",
 		publicBaseUrlDesc: "Erreichbare URL des Plugins im LAN, z. B. https://hcu1-XXXX.local:8765",
+		httpPort: "HTTP-Port",
+		httpPortDesc:
+			"Port des eingebauten HTTP-Servers (OAuth-Callback + Dashboard). Standard 8765. Wird nach einem Neustart aktiv. Hinweis: Auf der HCU ist der von außen erreichbare Port durch das Plugin-Image festgelegt; bei Änderung bitte auch die öffentliche Basis-URL oben und die Redirect-URI im Miele-Portal entsprechend anpassen.",
 		notifyProgramFinished: "Benachrichtigung wenn Programm fertig",
 		notifyProgramFinishedDesc: "Push-Nachricht senden, wenn ein Gerät sein Programm beendet.",
 		notifyFailure: "Benachrichtigung bei Störungen",

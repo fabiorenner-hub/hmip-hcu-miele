@@ -156,6 +156,7 @@
 				['Konfiguriert', fmtBool(p.configured)],
 				['VG / Locale', p.vg || '—'],
 				['SSE aktiv', fmtBool(p.useSse)],
+				['HTTP-Port', p.httpPort || 8765],
 				['Polling-Intervall', (p.pollIntervalSec || 60) + ' s'],
 				['Push-Trigger', notifSummary],
 				['Token läuft ab in', p.tokenExpiresIn != null ? Math.round(p.tokenExpiresIn / 60) + ' min' : '—'],

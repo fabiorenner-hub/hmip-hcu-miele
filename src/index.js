@@ -91,7 +91,12 @@ class Plugin {
 	}
 
 	async start() {
-		const httpPort = Number(process.env.HTTP_PORT || pluginMeta.DASHBOARD_PORT);
+		// Precedence: HTTP_PORT env (set by the image) > persisted config > default.
+		// The env override exists so the container's mapped port always wins on
+		// the HCU regardless of a stale config value.
+		this._envPortForced = Boolean(process.env.HTTP_PORT);
+		const httpPort = Number(process.env.HTTP_PORT || config.get().httpPort || pluginMeta.DASHBOARD_PORT);
+		this._httpPort = httpPort;
 		this.http.listen(httpPort, () => log.info(`HTTP server listening on :${httpPort}`));
 
 		await this.hcu.start();
@@ -107,6 +112,32 @@ class Plugin {
 		}
 		this.ota.start();
 		this.callHome.start();
+	}
+
+	/**
+	 * Re-bind the embedded HTTP server to a new port at runtime.
+	 *
+	 * No-op if the port is unchanged or if the image forces the port via the
+	 * HTTP_PORT env var (the container's mapped port must win on the HCU).
+	 */
+	_applyHttpPort(port) {
+		if (this._envPortForced) {
+			log.warn("HTTP port change ignored: HTTP_PORT env var forces the port", { forced: this._httpPort });
+			return;
+		}
+		if (!port || port === this._httpPort) return;
+		log.info("Re-binding HTTP server", { from: this._httpPort, to: port });
+		this.http.close((err) => {
+			if (err) log.warn("Error closing HTTP server before re-bind", { err: String(err) });
+			try {
+				this.http.listen(port, () => {
+					this._httpPort = port;
+					log.info(`HTTP server now listening on :${port}`);
+				});
+			} catch (e) {
+				log.error("Failed to re-bind HTTP server", { port, err: String(e) });
+			}
+		});
 	}
 
 	/**
@@ -223,6 +254,7 @@ class Plugin {
 		if (typeof props.publicBaseUrl === "string") partial.publicBaseUrl = props.publicBaseUrl.trim();
 		if (typeof props.pollIntervalSec === "number") partial.pollIntervalSec = props.pollIntervalSec;
 		if (typeof props.useSse === "boolean") partial.useSse = props.useSse;
+		if (props.httpPort !== undefined) partial.httpPort = config.normalizeHttpPort(props.httpPort);
 		if (props.disconnect === true) {
 			partial.tokens = null;
 			oauth.clearTokens();
@@ -269,6 +301,10 @@ class Plugin {
 		}
 
 		config.update(partial);
+
+		// Apply a changed HTTP port by re-binding the server (unless the image
+		// forces the port via the HTTP_PORT env var).
+		if (partial.httpPort !== undefined) this._applyHttpPort(partial.httpPort);
 
 		const ready = config.isConfigured();
 		const messageBody = {
@@ -556,6 +592,7 @@ class Plugin {
 				vg: cfg.vg,
 				useSse: cfg.useSse !== false,
 				pollIntervalSec: cfg.pollIntervalSec || 60,
+				httpPort: this._httpPort || cfg.httpPort || 8765,
 				notifications: cfg.notifications || {},
 				updates: cfg.updates || {},
 				analytics: { enabled: cfg.analytics?.enabled !== false },

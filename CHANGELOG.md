@@ -3,6 +3,13 @@
 All notable changes to this project are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## 1.3.2
+
+- The HTTP/dashboard port is now configurable on the plugin configuration page
+  (default 8765). Takes effect after a restart. On the HCU the externally
+  reachable port is still determined by the plugin image, so if you change it,
+  update the public base URL and the Miele redirect URI accordingly.
+
 ## 1.3.1
 
 - Maintenance: internal robustness improvements and refinements to the

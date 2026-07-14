@@ -6,7 +6,7 @@
 
 # HMIP HCU Plugin: Miele
 
-📦 **[Download hmip-hcu-miele-1.3.1.tar.gz](https://github.com/fabiorenner-hub/hmip-hcu-miele/releases/latest/download/hmip-hcu-miele-1.3.1.tar.gz)** — install via HCUweb → *Developer mode → Plugins → Install from file*.
+📦 **[Download hmip-hcu-miele-1.3.2.tar.gz](https://github.com/fabiorenner-hub/hmip-hcu-miele/releases/latest/download/hmip-hcu-miele-1.3.2.tar.gz)** — install via HCUweb → *Developer mode → Plugins → Install from file*.
 
 GitHub: <https://github.com/fabiorenner-hub/hmip-hcu-miele>
 
