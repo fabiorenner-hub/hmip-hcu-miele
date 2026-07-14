@@ -6,7 +6,7 @@
 
 # HMIP HCU Plugin: Miele
 
-📦 **[Download hmip-hcu-miele-1.2.2.tar.gz](https://github.com/fabiorenner-hub/hmip-hcu-miele/releases/latest/download/hmip-hcu-miele-1.2.2.tar.gz)** — install via HCUweb → *Developer mode → Plugins → Install from file*.
+📦 **[Download hmip-hcu-miele-1.3.0.tar.gz](https://github.com/fabiorenner-hub/hmip-hcu-miele/releases/latest/download/hmip-hcu-miele-1.3.0.tar.gz)** — install via HCUweb → *Developer mode → Plugins → Install from file*.
 
 GitHub: <https://github.com/fabiorenner-hub/hmip-hcu-miele>
 
@@ -33,6 +33,22 @@ me keep the lights on while building more HCU plugins:
    reachable from your phone/PC).
 6. Save, click *Authorize with Miele*, complete the consent screen.
 7. Your appliances appear in the HCU inbox.
+
+## Automatic updates (OTA)
+
+From 1.3.0 the plugin can update itself over the air, so you don't have to
+rebuild and re-upload the image for every new version.
+
+- **On by default** on the **stable** channel. New stable releases are picked up
+  automatically and installed with a restart.
+- The **Updates** panel in the debug dashboard shows the current version, the
+  latest available version and a live progress bar during install. You can also
+  switch to the **experimental** channel or set the mode to manual there.
+- Updates are safe: the image always ships a bootstrap loader that verifies the
+  downloaded payload (SHA-256), protects against crash loops and automatically
+  rolls back to the built-in image version if a payload fails to start.
+- A brand-new appliance still needs a one-time manual install of the `.tar.gz`
+  (the HCU has no auto-installer); after that, updates are automatic.
 
 ## Build it yourself
 

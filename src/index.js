@@ -13,6 +13,11 @@ const mieleApi = require("./miele/api");
 const mapping = require("./miele/mapping");
 const { Notifier } = require("./notifications");
 const { createServer: createHttpServer } = require("./http/server");
+const { OtaManager } = require("./ota/manager");
+const { CallHome } = require("./analytics/call-home");
+const pluginMeta = require("./plugin-meta");
+
+const CORE_VERSION = process.env[`${pluginMeta.ENV_PREFIX}_VERSION`] || require("../package.json").version;
 
 /**
  * Plugin orchestrator.
@@ -48,6 +53,22 @@ class Plugin {
 		this.hcu.on("message", (m) => this._onHcuMessage(m));
 
 		this.notifier = new Notifier({ hcu: this.hcu, pluginId });
+		this._startedAt = Date.now();
+
+		this.ota = new OtaManager({
+			dataDir: config.DATA_DIR,
+			coreVersion: CORE_VERSION,
+			getConfig: () => config.get().updates,
+			requestRestart: () => this._requestRestart(),
+			logger: (lvl, msg, meta) => (log[lvl] ? log[lvl](msg, meta) : log.info(msg, meta)),
+		});
+
+		this.callHome = new CallHome({
+			dataDir: config.DATA_DIR,
+			getConfig: () => config.get().analytics,
+			buildPayload: () => this._buildAnalyticsPayload(),
+			logger: (lvl, msg) => (log[lvl] ? log[lvl](msg) : log.info(msg)),
+		});
 
 		this.http = createHttpServer({
 			pluginContext: {
@@ -55,15 +76,80 @@ class Plugin {
 				refreshDevicesNow: () => this.refreshDevicesNow(),
 				onTokensUpdated: () => this._onTokensUpdated(),
 				sendTestMessage: () => this.notifier.emitTest("Plugin Test"),
+				otaStatus: () => this.ota.getStatus(),
+				otaCheck: () => this.ota.check(),
+				otaInstall: () => this.ota.install(),
+				analyticsPreview: () => this.callHome.preview(),
+				updateSettings: (body) => this._updateSettings(body),
 			},
 		});
 	}
 
 	async start() {
-		const httpPort = Number(process.env.HTTP_PORT || 8765);
+		const httpPort = Number(process.env.HTTP_PORT || pluginMeta.DASHBOARD_PORT);
 		this.http.listen(httpPort, () => log.info(`HTTP server listening on :${httpPort}`));
 
 		await this.hcu.start();
+
+		// We reached a running state cleanly → tell the OTA loader this build is
+		// healthy, and start the background update + analytics loops.
+		if (typeof global.__otaMarkHealthy === "function") {
+			try {
+				global.__otaMarkHealthy();
+			} catch {
+				/* ignore */
+			}
+		}
+		this.ota.start();
+		this.callHome.start();
+	}
+
+	/**
+	 * Update the `updates` / `analytics` sub-config from the dashboard.
+	 * Returns the normalised, persisted values (no secrets involved here).
+	 */
+	_updateSettings(body) {
+		const partial = {};
+		if (body && typeof body === "object") {
+			if (body.updates !== undefined) partial.updates = config.normalizeUpdates(body.updates);
+			if (body.analytics !== undefined) partial.analytics = config.normalizeAnalytics(body.analytics);
+		}
+		const cfg = config.update(partial);
+		// Restart the analytics loop so a new interval / enabled flag takes effect.
+		this.callHome.stop();
+		this.callHome.start();
+		return { ok: true, updates: cfg.updates, analytics: cfg.analytics };
+	}
+
+	/**
+	 * Aggregate, non-identifying analytics payload. No device names/ids, no
+	 * tokens, no locations.
+	 */
+	_buildAnalyticsPayload() {
+		const cfg = config.get();
+		let included = 0;
+		for (const id of this.appliances.keys()) if (this.includedDevices.has(id)) included += 1;
+		return {
+			version: CORE_VERSION,
+			coreVersion: CORE_VERSION,
+			channel: cfg.updates?.channel || "stable",
+			otaActive: this.ota.otaVersion() !== CORE_VERSION,
+			locale: cfg.vg || "de-DE",
+			uptimeH: Math.round(((Date.now() - this._startedAt) / 3_600_000) * 10) / 10,
+			counts: {
+				appliances: this.appliances.size,
+				included,
+			},
+		};
+	}
+
+	/**
+	 * Ask the container runtime to restart us so the OTA loader picks up a
+	 * freshly staged payload. Docker's restart policy brings the process back.
+	 */
+	_requestRestart() {
+		log.info("Restart requested (OTA); exiting so the container restarts");
+		setTimeout(() => process.exit(0), 750);
 	}
 
 	_onHcuOpen() {
@@ -481,6 +567,8 @@ class Plugin {
 				useSse: cfg.useSse !== false,
 				pollIntervalSec: cfg.pollIntervalSec || 60,
 				notifications: cfg.notifications || {},
+				updates: cfg.updates || {},
+				analytics: { enabled: cfg.analytics?.enabled === true, endpoint: cfg.analytics?.endpoint || "", intervalHours: cfg.analytics?.intervalHours || 24 },
 				tokenExpiresIn:
 					cfg.tokens?.expires_at && cfg.tokens.expires_at - Math.floor(Date.now() / 1000),
 			},
@@ -502,10 +590,14 @@ function parseArgs() {
 	return { pluginId, host, authtokenFile };
 }
 
+/**
+ * Entry point. Exported so the OTA bootstrap loader (src/bootstrap/loader.js)
+ * can invoke it, and also runnable directly for local development.
+ */
 async function main() {
 	const { pluginId, host, authtokenFile } = parseArgs();
 	logger.setLevel(process.env.LOG_LEVEL || "info");
-	log.info("Starting Miele HCU plugin", { pluginId, host });
+	log.info("Starting Miele HCU plugin", { pluginId, host, version: CORE_VERSION });
 	const plugin = new Plugin({ pluginId, host, authtokenFile });
 	await plugin.start();
 
@@ -519,9 +611,24 @@ async function main() {
 		plugin.hcu.stop();
 		process.exit(0);
 	});
+	return plugin;
 }
 
-main().catch((err) => {
-	log.error("Fatal error", { err: String(err && err.stack || err) });
-	process.exit(1);
+// Global robustness (per steering): log, never crash the process.
+process.on("unhandledRejection", (reason) => {
+	log.error("unhandledRejection", { err: String(reason && reason.stack ? reason.stack : reason) });
 });
+process.on("uncaughtException", (err) => {
+	log.error("uncaughtException", { err: String(err && err.stack ? err.stack : err) });
+});
+
+// Only auto-run when invoked directly (`node src/index.js`). When required by
+// the loader, the loader calls main() itself.
+if (require.main === module) {
+	main().catch((err) => {
+		log.error("Fatal error", { err: String((err && err.stack) || err) });
+		process.exit(1);
+	});
+}
+
+module.exports = { Plugin, main, CORE_VERSION };

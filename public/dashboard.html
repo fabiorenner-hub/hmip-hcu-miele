@@ -45,6 +45,19 @@
 		.toast.show { opacity: 1; }
 		.toast.ok { background: #1a5928; color: #fff; }
 		.toast.err { background: #80111a; color: #fff; }
+		.seg { display: inline-flex; border: 1px solid #bbb; border-radius: 6px; overflow: hidden; }
+		.seg button { border: 0; border-radius: 0; padding: 0.35rem 0.7rem; background: #fff; }
+		.seg button + button { border-left: 1px solid #ddd; }
+		.seg button.active { background: #2c5fa1; color: #fff; }
+		.seg button:disabled, button:disabled { opacity: 0.55; cursor: not-allowed; }
+		input[type=text] { font: inherit; padding: 0.35rem 0.5rem; border: 1px solid #bbb; border-radius: 6px; }
+		.progress { height: 10px; background: #e5e5ea; border-radius: 999px; overflow: hidden; box-shadow: inset 0 1px 2px rgba(0,0,0,.15); }
+		.progress__bar { height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg,#2c5fa1,#3b82f6); background-size: 200% 100%; transition: width .5s cubic-bezier(.22,1,.36,1); animation: prog-shimmer 1.4s linear infinite; }
+		@keyframes prog-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+		.ota-step { display: flex; align-items: center; gap: .45rem; margin: .5rem 0 0; font-size: .84rem; }
+		.spinner { width: 14px; height: 14px; border: 2px solid #b9c6da; border-top-color: #2c5fa1; border-radius: 50%; animation: spin .8s linear infinite; flex: none; }
+		.spinner.done { border-color: #1a5928; border-top-color: #1a5928; animation: none; }
+		@keyframes spin { to { transform: rotate(360deg); } }
 	</style>
 </head>
 <body>
@@ -71,6 +84,43 @@
 			<div class="card">
 				<h2>Plugin-Status</h2>
 				<div class="kv" id="status">Lade…</div>
+			</div>
+			<div class="card" id="ota-card">
+				<h2>Updates <span id="ota-badge" class="pill muted"></span></h2>
+				<div class="kv" id="ota-kv"></div>
+				<div class="seg" id="ota-channel" style="margin-top:.6rem">
+					<button data-v="stable">Stabil</button>
+					<button data-v="experimental">Experimentell</button>
+				</div>
+				<div class="seg" id="ota-mode" style="margin-top:.4rem">
+					<button data-v="manual">Manuell</button>
+					<button data-v="auto">Automatisch</button>
+				</div>
+				<div style="margin-top:.6rem;display:flex;gap:.4rem;flex-wrap:wrap">
+					<button id="ota-check">Jetzt prüfen</button>
+					<button id="ota-install" class="primary" disabled>Aktualisieren</button>
+				</div>
+				<p class="muted" id="ota-hint" style="margin:.5rem 0 0;font-size:.82rem"></p>
+				<div id="ota-progress" style="display:none;margin-top:.7rem">
+					<div class="progress"><div class="progress__bar" id="ota-bar"></div></div>
+					<div class="ota-step"><span class="spinner" id="ota-spinner"></span><span id="ota-step">…</span></div>
+				</div>
+			</div>
+			<div class="card">
+				<h2>Anonyme Statistik</h2>
+				<label style="display:flex;align-items:center;gap:.5rem;cursor:pointer">
+					<input type="checkbox" id="an-enabled" />
+					<span>Anonyme Nutzungsstatistik senden (Standard: aus)</span>
+				</label>
+				<div style="margin-top:.5rem">
+					<label class="muted" style="font-size:.82rem">Endpoint (nur https)</label>
+					<input type="text" id="an-endpoint" placeholder="https://…" style="width:100%;margin-top:.2rem" />
+				</div>
+				<button id="an-save" style="margin-top:.5rem">Speichern</button>
+				<details style="margin-top:.5rem">
+					<summary>Was wird gesendet?</summary>
+					<pre id="an-preview">Lade…</pre>
+				</details>
 			</div>
 			<div class="card">
 				<h2>Letzte Log-Zeilen</h2>
@@ -206,16 +256,175 @@
 			toastTimer = setTimeout(() => el.classList.remove('show'), 3500);
 		}
 
+		let otaState = null;
+		let installing = false;
+
+		const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+		function setOtaBusy(on, step, pct) {
+			const prog = document.getElementById('ota-progress');
+			const bar = document.getElementById('ota-bar');
+			const stepEl = document.getElementById('ota-step');
+			const spin = document.getElementById('ota-spinner');
+			prog.style.display = on ? 'block' : 'none';
+			if (typeof pct === 'number') bar.style.width = Math.max(0, Math.min(100, pct)) + '%';
+			if (step != null) stepEl.textContent = step;
+			spin.classList.toggle('done', pct === 100);
+			document.getElementById('ota-install').disabled = on || !(otaState && otaState.latest && otaState.latest.updateAvailable);
+			document.getElementById('ota-check').disabled = on;
+			for (const b of document.querySelectorAll('#ota-channel button, #ota-mode button')) b.disabled = on;
+		}
+
+		async function installTracked() {
+			if (installing) return;
+			installing = true;
+			const target = otaState && otaState.latest ? otaState.latest.version : null;
+			setOtaBusy(true, 'Update wird heruntergeladen und installiert…', 15);
+			try {
+				const r = await fetchJson('/api/ota/install', { method: 'POST' });
+				if (r && r.ok === false) {
+					installing = false;
+					setOtaBusy(false);
+					showToast('Installation fehlgeschlagen: ' + (r.reason || 'unbekannt'), 'err');
+					refreshAll();
+					return;
+				}
+			} catch (e) {
+				// The plugin may have restarted before answering — expected, continue.
+			}
+			setOtaBusy(true, 'Plugin startet neu…', 45);
+			await waitForRestart(target);
+			installing = false;
+		}
+
+		async function waitForRestart(target) {
+			const deadline = Date.now() + 150000; // 2.5 min budget
+			let pct = 45;
+			while (Date.now() < deadline) {
+				await sleep(2000);
+				pct = Math.min(92, pct + 4);
+				setOtaBusy(true, 'Plugin startet neu…', pct);
+				let st = null;
+				try { st = await fetchJson('/api/ota/status'); }
+				catch { continue; } // server down = still restarting
+				const done = !target || st.runningVersion === target || (st.otaActive && st.activeVersion === target);
+				if (done) {
+					setOtaBusy(true, 'Fertig! Version ' + (st.runningVersion || target || '') + ' ist aktiv. Seite wird neu geladen…', 100);
+					await sleep(1100);
+					location.reload();
+					return;
+				}
+			}
+			setOtaBusy(true, 'Neustart dauert länger als erwartet. Bitte die Seite in ein paar Sekunden neu laden.', 100);
+		}
+
+		function setSeg(id, value) {
+			for (const b of document.querySelectorAll('#' + id + ' button')) {
+				b.classList.toggle('active', b.dataset.v === value);
+			}
+		}
+
+		function renderOta(o) {
+			otaState = o;
+			if (installing) return; // don't fight the install progress UI
+			const kv = document.getElementById('ota-kv');
+			kv.innerHTML = '';
+			const rows = [
+				['Kern-Version', o.coreVersion],
+				['Läuft', o.runningVersion + (o.otaActive ? ' (OTA)' : ' (Image)')],
+				['Neueste', o.latest ? o.latest.version : '—'],
+			];
+			for (const [k, v] of rows) {
+				const b = document.createElement('b'); b.textContent = k;
+				const s = document.createElement('span'); s.textContent = String(v);
+				kv.appendChild(b); kv.appendChild(s);
+			}
+			setSeg('ota-channel', o.channel);
+			setSeg('ota-mode', o.mode);
+			const badge = document.getElementById('ota-badge');
+			const install = document.getElementById('ota-install');
+			const hint = document.getElementById('ota-hint');
+			const avail = o.latest && o.latest.updateAvailable;
+			install.disabled = !avail;
+			if (avail) {
+				badge.textContent = 'Update verfügbar'; badge.className = 'pill ok';
+				hint.textContent = o.latest.notes || '';
+			} else if (o.latest && o.latest.requiresCore) {
+				badge.textContent = 'Kern-Update nötig'; badge.className = 'pill warn';
+				hint.textContent = 'Neue Version braucht ein neueres Image (.tar.gz via HCUweb).';
+			} else {
+				badge.textContent = o.reason === 'already-current' ? 'aktuell' : (o.checkedAt ? 'geprüft' : '—');
+				badge.className = 'pill muted';
+				hint.textContent = '';
+			}
+		}
+
+		let anEdited = false;
+		function reflectAnalytics(a) {
+			if (!a || anEdited) return;
+			document.getElementById('an-enabled').checked = a.enabled === true;
+			document.getElementById('an-endpoint').value = a.endpoint || '';
+		}
+		async function loadAnalytics() {
+			try {
+				const p = await fetchJson('/api/analytics/preview');
+				document.getElementById('an-preview').textContent = JSON.stringify(p, null, 2);
+			} catch (err) {
+				document.getElementById('an-preview').textContent = 'nicht verfügbar: ' + err.message;
+			}
+		}
+		document.getElementById('an-enabled').addEventListener('change', () => { anEdited = true; });
+		document.getElementById('an-endpoint').addEventListener('input', () => { anEdited = true; });
+
 		async function refreshAll() {
 			try {
 				const [s, l] = await Promise.all([fetchJson('/api/state'), fetchJson('/api/logs?limit=200')]);
 				renderStatus(s.plugin);
 				renderDevices(s.devices);
 				renderLogs(l.lines);
+				reflectAnalytics(s.plugin.analytics);
 			} catch (err) {
 				document.getElementById('meta').textContent = 'Fehler: ' + err.message;
 			}
+			if (!installing) {
+				try { renderOta(await fetchJson('/api/ota/status')); } catch { document.getElementById('ota-card').style.display = 'none'; }
+			}
+			loadAnalytics();
 		}
+
+		async function putConfig(patch) {
+			return fetchJson('/api/config', {
+				method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch),
+			});
+		}
+
+		for (const b of document.querySelectorAll('#ota-channel button')) {
+			b.addEventListener('click', async () => {
+				try { await putConfig({ updates: { channel: b.dataset.v, mode: otaState.mode, checkIntervalHours: 6 } }); setSeg('ota-channel', b.dataset.v); showToast('Kanal: ' + b.dataset.v, 'ok'); refreshAll(); }
+				catch (e) { showToast('Fehler: ' + e.message, 'err'); }
+			});
+		}
+		for (const b of document.querySelectorAll('#ota-mode button')) {
+			b.addEventListener('click', async () => {
+				try { await putConfig({ updates: { mode: b.dataset.v, channel: otaState.channel, checkIntervalHours: 6 } }); setSeg('ota-mode', b.dataset.v); showToast('Modus: ' + b.dataset.v, 'ok'); }
+				catch (e) { showToast('Fehler: ' + e.message, 'err'); }
+			});
+		}
+		document.getElementById('ota-check').addEventListener('click', async () => {
+			try { renderOta(await fetchJson('/api/ota/check', { method: 'POST' })); showToast('Prüfung abgeschlossen', 'ok'); }
+			catch (e) { showToast('Fehler: ' + e.message, 'err'); }
+		});
+		document.getElementById('ota-install').addEventListener('click', () => {
+			if (installing) return;
+			if (!confirm('Update installieren und Plugin neu starten?')) return;
+			installTracked();
+		});
+		document.getElementById('an-save').addEventListener('click', async () => {
+			const enabled = document.getElementById('an-enabled').checked;
+			const endpoint = document.getElementById('an-endpoint').value.trim();
+			try { await putConfig({ analytics: { enabled, endpoint, intervalHours: 24 } }); showToast('Statistik-Einstellung gespeichert', 'ok'); loadAnalytics(); }
+			catch (e) { showToast('Fehler: ' + e.message, 'err'); }
+		});
 
 		document.getElementById('refresh').addEventListener('click', refreshAll);
 		document.getElementById('testpush').addEventListener('click', async () => {

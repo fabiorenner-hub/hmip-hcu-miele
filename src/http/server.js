@@ -20,6 +20,11 @@ const logger = loggerModule.child("http");
  *   GET  /api/logs          - JSON log ring buffer
  *   POST /api/refresh-now   - kick off an immediate Miele refresh
  *   POST /api/test-message  - send a test push to the HmIP smartphone app
+ *   GET  /api/ota/status    - OTA update status (channel, versions, latest)
+ *   POST /api/ota/check     - trigger an OTA check now
+ *   POST /api/ota/install   - install the latest OTA payload + restart
+ *   GET  /api/analytics/preview - exact anonymous payload the plugin would send
+ *   PUT  /api/config        - update the updates/analytics settings
  *   GET  /oauth/start       - redirect to Miele's authorize endpoint
  *   GET  /oauth/callback    - OAuth2 redirect_uri target
  */
@@ -51,6 +56,57 @@ function createServer({ pluginContext }) {
 			if (reqUrl.pathname === "/api/refresh-now") {
 				await pluginContext.refreshDevicesNow();
 				return sendJson(res, { ok: true });
+			}
+			if (reqUrl.pathname === "/api/ota/status") {
+				if (typeof pluginContext.otaStatus !== "function") {
+					res.writeHead(503, { "content-type": "application/json" });
+					return res.end(JSON.stringify({ error: { code: "OTA_UNAVAILABLE", message: "OTA not enabled" } }));
+				}
+				return sendJson(res, await pluginContext.otaStatus());
+			}
+			if (reqUrl.pathname === "/api/ota/check") {
+				if (req.method !== "POST") {
+					res.writeHead(405, { "content-type": "text/plain", allow: "POST" });
+					return res.end("Method Not Allowed");
+				}
+				if (typeof pluginContext.otaCheck !== "function") {
+					res.writeHead(503, { "content-type": "application/json" });
+					return res.end(JSON.stringify({ error: { code: "OTA_UNAVAILABLE", message: "OTA not enabled" } }));
+				}
+				return sendJson(res, await pluginContext.otaCheck());
+			}
+			if (reqUrl.pathname === "/api/ota/install") {
+				if (req.method !== "POST") {
+					res.writeHead(405, { "content-type": "text/plain", allow: "POST" });
+					return res.end("Method Not Allowed");
+				}
+				if (typeof pluginContext.otaInstall !== "function") {
+					res.writeHead(503, { "content-type": "application/json" });
+					return res.end(JSON.stringify({ error: { code: "OTA_UNAVAILABLE", message: "OTA not enabled" } }));
+				}
+				return sendJson(res, await pluginContext.otaInstall());
+			}
+			if (reqUrl.pathname === "/api/analytics/preview") {
+				if (typeof pluginContext.analyticsPreview !== "function") {
+					res.writeHead(503, { "content-type": "application/json" });
+					return res.end(JSON.stringify({ error: { code: "ANALYTICS_UNAVAILABLE", message: "unavailable" } }));
+				}
+				return sendJson(res, await pluginContext.analyticsPreview());
+			}
+			if (reqUrl.pathname === "/api/config" && req.method === "PUT") {
+				if (typeof pluginContext.updateSettings !== "function") {
+					res.writeHead(503, { "content-type": "application/json" });
+					return res.end(JSON.stringify({ error: { code: "UNAVAILABLE", message: "unavailable" } }));
+				}
+				const bodyText = await readBody(req);
+				let parsed;
+				try {
+					parsed = JSON.parse(bodyText || "{}");
+				} catch {
+					res.writeHead(400, { "content-type": "application/json" });
+					return res.end(JSON.stringify({ error: { code: "BAD_JSON", message: "invalid JSON body" } }));
+				}
+				return sendJson(res, await pluginContext.updateSettings(parsed));
 			}
 			if (reqUrl.pathname === "/api/test-message") {
 				if (req.method !== "POST" && req.method !== "GET") {
@@ -126,6 +182,24 @@ function createServer({ pluginContext }) {
 	}
 
 	return server;
+}
+
+function readBody(req, maxBytes = 64 * 1024) {
+	return new Promise((resolve, reject) => {
+		const chunks = [];
+		let size = 0;
+		req.on("data", (c) => {
+			size += c.length;
+			if (size > maxBytes) {
+				reject(new Error("request body too large"));
+				req.destroy();
+				return;
+			}
+			chunks.push(c);
+		});
+		req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+		req.on("error", reject);
+	});
 }
 
 function sendJson(res, payload) {

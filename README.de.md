@@ -6,7 +6,7 @@
 
 # HMIP HCU Plugin: Miele
 
-📦 **[hmip-hcu-miele-1.2.2.tar.gz herunterladen](https://github.com/fabiorenner-hub/hmip-hcu-miele/releases/latest/download/hmip-hcu-miele-1.2.2.tar.gz)** — Installation in HCUweb über *Entwicklermodus → Plugins → Aus Datei installieren*.
+📦 **[hmip-hcu-miele-1.3.0.tar.gz herunterladen](https://github.com/fabiorenner-hub/hmip-hcu-miele/releases/latest/download/hmip-hcu-miele-1.3.0.tar.gz)** — Installation in HCUweb über *Entwicklermodus → Plugins → Aus Datei installieren*.
 
 GitHub: <https://github.com/fabiorenner-hub/hmip-hcu-miele>
 
@@ -33,6 +33,23 @@ hält bei mir die Lichter an, während ich weitere HCU-Plugins baue:
    die vom Smartphone/PC erreichbar ist).
 6. Speichern, *Mit Miele autorisieren* klicken, im Browser bestätigen.
 7. Die Geräte erscheinen im HCU-Posteingang.
+
+## Automatische Updates (OTA)
+
+Ab 1.3.0 kann sich das Plugin selbst über die Luft aktualisieren – du musst das
+Image nicht mehr für jede neue Version neu bauen und hochladen.
+
+- **Standardmäßig aktiv** im Kanal **stable**. Neue stabile Releases werden
+  automatisch erkannt und mit einem Neustart installiert.
+- Der **Updates**-Bereich im Debug-Dashboard zeigt die aktuelle Version, die
+  neueste verfügbare Version und während der Installation einen Live-Fortschritts­balken.
+  Dort lässt sich auch der Kanal **experimental** wählen oder der Modus auf
+  manuell stellen.
+- Updates sind abgesichert: Das Image enthält immer einen Bootstrap-Loader, der
+  das heruntergeladene Paket prüft (SHA-256), gegen Crash-Loops schützt und bei
+  einem Fehlstart automatisch auf die im Image enthaltene Version zurückrollt.
+- Ein brandneues Gerät braucht weiterhin eine einmalige manuelle Installation der
+  `.tar.gz` (die HCU hat keinen Auto-Installer); danach laufen Updates automatisch.
 
 ## Selbst bauen
 

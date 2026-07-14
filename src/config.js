@@ -43,7 +43,43 @@ const DEFAULTS = Object.freeze({
 	disabledDevices: [],
 	// Notification toggles.
 	notifications: { programFinished: true, failure: true, doorOpen: true },
+	// OTA update settings (see src/ota/). Auto + stable by default (OTA on).
+	updates: { mode: "auto", channel: "stable", checkIntervalHours: 6 },
+	// Opt-in anonymous call-home analytics. OFF by default (family ethos).
+	analytics: { enabled: false, endpoint: "", intervalHours: 24 },
 });
+
+/**
+ * Normalises the `updates` sub-config to valid values.
+ */
+function normalizeUpdates(u) {
+	const src = u && typeof u === "object" ? u : {};
+	return {
+		// OTA is on by default: anything not explicitly "manual" is "auto".
+		mode: src.mode === "manual" ? "manual" : "auto",
+		channel: src.channel === "experimental" ? "experimental" : "stable",
+		checkIntervalHours: clampInt(src.checkIntervalHours, 1, 168, 6),
+	};
+}
+
+/**
+ * Normalises the `analytics` sub-config to valid values.
+ */
+function normalizeAnalytics(a) {
+	const src = a && typeof a === "object" ? a : {};
+	const endpoint = typeof src.endpoint === "string" ? src.endpoint.trim() : "";
+	return {
+		enabled: src.enabled === true,
+		endpoint,
+		intervalHours: clampInt(src.intervalHours, 1, 168, 24),
+	};
+}
+
+function clampInt(v, min, max, dflt) {
+	const n = Number.parseInt(v, 10);
+	if (!Number.isFinite(n)) return dflt;
+	return Math.min(max, Math.max(min, n));
+}
 
 let cache = null;
 
@@ -62,13 +98,15 @@ function load() {
 		if (fs.existsSync(CONFIG_FILE)) {
 			const raw = fs.readFileSync(CONFIG_FILE, "utf8");
 			cache = { ...DEFAULTS, ...JSON.parse(raw) };
+			cache.updates = normalizeUpdates(cache.updates);
+			cache.analytics = normalizeAnalytics(cache.analytics);
 			logger.info("Loaded persistent config", { file: CONFIG_FILE });
 			return cache;
 		}
 	} catch (err) {
 		logger.error("Failed to read config, falling back to defaults", { err: String(err) });
 	}
-	cache = { ...DEFAULTS };
+	cache = { ...DEFAULTS, updates: normalizeUpdates(), analytics: normalizeAnalytics() };
 	return cache;
 }
 
@@ -112,4 +150,6 @@ module.exports = {
 	get,
 	update,
 	isConfigured,
+	normalizeUpdates,
+	normalizeAnalytics,
 };
